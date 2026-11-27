@@ -7,6 +7,18 @@ const _green = Color(0xFF19A77A);
 const _muted = Color(0xFF78849A);
 const _surface = Color(0xFFFFFFFF);
 const _border = Color(0xFFE9EDF3);
+const _expenseCategories = [
+  'Bills',
+  'Education',
+  'Entertainment',
+  'Food',
+  'Healthcare',
+  'Housing',
+  'Other',
+  'Shopping',
+  'Transport',
+  'Uncategorized',
+];
 
 class BudgetManagementScreen extends StatefulWidget {
   const BudgetManagementScreen({super.key, this.api, this.onSessionExpired});
@@ -44,7 +56,30 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
       final result = await _api.fetchBudgets(year: _year, month: _month);
       if (!mounted) return;
       setState(() {
-        _budgets = _mapList(result['budgets']);
+        final budgets = _mapList(result['budgets']);
+        final availableCategories = budgets
+            .map((budget) => '${budget['category']}'.toLowerCase())
+            .toSet();
+        final missingCategories =
+            _expenseCategories
+                .where(
+                  (category) =>
+                      !availableCategories.contains(category.toLowerCase()),
+                )
+                .toList()
+              ..sort();
+        _budgets = [
+          ...budgets,
+          for (final category in missingCategories)
+            {
+              'category': category,
+              'budget_amount': null,
+              'actual_spending': '0.00',
+              'remaining': null,
+              'utilization_percent': null,
+              'status': 'unbudgeted',
+            },
+        ];
         _warnings = _mapList(result['warnings']);
       });
     } catch (error) {
@@ -56,9 +91,9 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
     }
   }
 
-  Future<void> _createBudget() async {
+  Future<void> _createBudget({String? category}) async {
     final formKey = GlobalKey<FormState>();
-    var categoryValue = '';
+    var categoryValue = category ?? '';
     var amountValue = '';
     final create = await showDialog<bool>(
       context: context,
@@ -72,8 +107,10 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
+                  initialValue: category,
                   maxLength: 100,
                   autofocus: true,
+                  readOnly: category != null,
                   decoration: const InputDecoration(labelText: 'Category'),
                   onChanged: (value) => categoryValue = value,
                   validator: (value) => value == null || value.trim().isEmpty
@@ -449,12 +486,26 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
                     ),
                   ),
                 ),
-                if (budget['budget_amount'] != null)
-                  TextButton.icon(
-                    onPressed: _saving ? null : () => _editBudget(budget),
-                    icon: const Icon(Icons.edit_outlined, size: 17),
-                    label: const Text('Update'),
+                TextButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : budget['budget_amount'] == null
+                      ? () => _createBudget(
+                          category: '${budget['category'] ?? 'Other'}',
+                        )
+                      : () => _editBudget(budget),
+                  icon: Icon(
+                    budget['budget_amount'] == null
+                        ? Icons.add
+                        : Icons.edit_outlined,
+                    size: 17,
                   ),
+                  label: Text(
+                    budget['budget_amount'] == null
+                        ? 'Create budget'
+                        : 'Update',
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -497,16 +548,16 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
                   backgroundColor: const Color(0xFFE9EDF3),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                status.replaceAll('_', ' '),
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
             ],
+            const SizedBox(height: 6),
+            Text(
+              status.replaceAll('_', ' '),
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
       ),

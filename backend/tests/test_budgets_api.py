@@ -117,6 +117,19 @@ def test_budget_create_duplicate_update_tracking_and_confirmation(budget_client)
     )
     assert duplicate.status_code == 409
 
+    other_period = client.post(
+        "/api/budgets",
+        headers=owner_headers,
+        json={"year": 2026, "month": 6, "category": "Food", "amount": "150.00"},
+    )
+    assert other_period.status_code == 201
+    june = client.get(
+        "/api/budgets?year=2026&month=6",
+        headers=owner_headers,
+    )
+    assert june.status_code == 200
+    assert june.json()["budgets"][0]["budget_amount"] == "150.00"
+
     rejected_change = client.put(
         f"/api/budgets/{budget_id}",
         headers=owner_headers,

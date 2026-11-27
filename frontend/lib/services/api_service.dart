@@ -211,6 +211,85 @@ class ApiService {
     }
   }
 
+  Future<int> deleteTransactionsByMonth({
+    required int month,
+    required int year,
+  }) async {
+    if (month < 1 || month > 12) {
+      throw ArgumentError.value(
+        month,
+        'month',
+        'Month must be between 1 and 12.',
+      );
+    }
+    if (year < 1900 || year > 9999) {
+      throw ArgumentError.value(
+        year,
+        'year',
+        'Year must be between 1900 and 9999.',
+      );
+    }
+
+    final uri = Uri.parse(
+      '$baseUrl/api/transactions/by-month',
+    ).replace(queryParameters: {'month': '$month', 'year': '$year'});
+    final response = await http
+        .delete(uri, headers: await _authorizedHeaders())
+        .timeout(const Duration(seconds: 20));
+    final result = await _authorizedObjectResponse(response);
+    if (result['deleted_count'] is! int) {
+      throw const FormatException('Unexpected month deletion response.');
+    }
+    return result['deleted_count'] as int;
+  }
+
+  Future<Map<String, dynamic>> previewTransactionsCsv({
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/api/transactions/import/preview'),
+    );
+    request.headers.addAll(await _authorizedHeaders());
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+    );
+    final streamedResponse = await request.send().timeout(
+      const Duration(seconds: 30),
+    );
+    final response = await http.Response.fromStream(
+      streamedResponse,
+    ).timeout(const Duration(seconds: 30));
+    final result = await _authorizedObjectResponse(response);
+    if (result['valid_rows'] is! List ||
+        result['invalid_rows'] is! List ||
+        result['summary'] is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected CSV preview response.');
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>> importTransactionsCsv({
+    required List<Map<String, dynamic>> records,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/transactions/import'),
+          headers: await _authorizedHeaders(jsonBody: true),
+          body: jsonEncode({'records': records}),
+        )
+        .timeout(const Duration(seconds: 30));
+    final result = await _authorizedObjectResponse(response);
+    if (result['imported_records'] is! int ||
+        result['skipped_duplicates'] is! int ||
+        result['invalid_records'] is! int ||
+        result['errors'] is! List) {
+      throw const FormatException('Unexpected CSV import response.');
+    }
+    return result;
+  }
+
   Future<Map<String, dynamic>> fetchBudgets({
     required int year,
     required int month,

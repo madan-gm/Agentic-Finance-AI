@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'screens/analytics_dashboard.dart';
+import 'screens/csv_transaction_import_dialog.dart';
+import 'screens/delete_transactions_month_dialog.dart';
 import 'screens/finance_tools_screens.dart';
 import 'screens/auth_screen.dart';
 import 'services/api_service.dart';
@@ -1753,11 +1755,41 @@ class _FinanceHomePageState extends State<FinanceHomePage> {
                   ),
                 ],
               ),
-              FilledButton.icon(
-                onPressed: _showAddTransactionInfo,
-                icon: const Icon(Icons.add),
-                label: const Text('Add transaction'),
-                style: FilledButton.styleFrom(backgroundColor: green),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _showCsvImportDialog,
+                    icon: const Icon(Icons.upload_file_rounded),
+                    label: const Text('Import CSV'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: navy,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _loading ? null : _showDeleteTransactionsByMonth,
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                    label: const Text('Delete by Month'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB34242),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
+                      ),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _showAddTransactionInfo,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add transaction'),
+                    style: FilledButton.styleFrom(backgroundColor: green),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1801,6 +1833,7 @@ class _FinanceHomePageState extends State<FinanceHomePage> {
                 width: 180,
                 child: DropdownButtonFormField<String>(
                   initialValue: _transactionTypeFilter,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Transaction type',
                     filled: true,
@@ -1827,6 +1860,7 @@ class _FinanceHomePageState extends State<FinanceHomePage> {
                   initialValue: categories.contains(_transactionCategoryFilter)
                       ? _transactionCategoryFilter
                       : 'All',
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Category',
                     filled: true,
@@ -1907,6 +1941,29 @@ class _FinanceHomePageState extends State<FinanceHomePage> {
           else
             ...filtered.map(_transactionListItem),
         ],
+      ),
+    );
+  }
+
+  Future<void> _showCsvImportDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => CsvTransactionImportDialog(
+        api: _api,
+        onSessionExpired: widget.onLogout,
+        onImported: _refreshDashboard,
+      ),
+    );
+  }
+
+  Future<void> _showDeleteTransactionsByMonth() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => DeleteTransactionsMonthDialog(
+        api: _api,
+        transactions: _transactions,
+        onDeleted: _refreshDashboard,
+        onSessionExpired: widget.onLogout,
       ),
     );
   }

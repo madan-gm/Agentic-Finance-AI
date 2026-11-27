@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,3 +23,37 @@ class TransactionResponse(BaseModel):
     amount: float
     type: str
     category: str
+
+
+class CsvInvalidRow(BaseModel):
+    row_number: int
+    errors: list[str]
+
+
+class CsvPreviewSummary(BaseModel):
+    total_rows: int
+    valid_rows: int
+    invalid_rows: int
+
+
+class CsvPreviewResponse(BaseModel):
+    valid_rows: list[dict[str, Any]]
+    invalid_rows: list[CsvInvalidRow]
+    summary: CsvPreviewSummary
+
+
+class CsvImportRequest(BaseModel):
+    records: list[dict[str, Any]] = Field(max_length=10_000)
+
+
+class CsvImportResponse(BaseModel):
+    imported_records: int
+    skipped_duplicates: int
+    invalid_records: int
+    errors: list[CsvInvalidRow]
+
+
+class DeleteTransactionsByMonthResponse(BaseModel):
+    month: int
+    year: int
+    deleted_count: int

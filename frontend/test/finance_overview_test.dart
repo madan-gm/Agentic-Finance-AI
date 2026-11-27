@@ -181,6 +181,33 @@ void main() {
     expect(find.text('Your financial overview'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Transactions navigation opens the CSV import preview flow', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FinanceHomePage(
+          onLogout: () {},
+          api: _DashboardApi(transactions: const []),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(NavigationDestination).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Import CSV'), findsOneWidget);
+
+    await tester.tap(find.text('Import CSV'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import transactions from CSV'), findsOneWidget);
+    expect(find.text('Choose CSV file'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Future<void> _scrollTo(WidgetTester tester, Finder target) async {
